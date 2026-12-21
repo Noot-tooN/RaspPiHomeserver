@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 from urllib.parse import urlsplit
 
 TAG = "nix-cache"
@@ -47,6 +48,24 @@ def publication_paths(panel, spotify=None):
     return paths
 
 
+def verify_outputs(root, outputs):
+    # GitHub can briefly return a cached 404 after a successful upload.
+    # Retry with fresh Nix metadata, always requiring a valid signature.
+    delays = (0, 5, 15, 30, 60)
+    for attempt, delay in enumerate(delays):
+        if delay:
+            time.sleep(delay)
+        try:
+            run("nix", "store", "verify", "--store", CACHE, "--sigs-needed", "1",
+                "--option", "trusted-public-keys", Path("keys/cache.pub").read_text().strip(),
+                "--option", "narinfo-cache-negative-ttl", "0", *outputs,
+                env=dict(os.environ, XDG_CACHE_HOME=str(root / f"verify-cache-{attempt}")))
+            return
+        except subprocess.CalledProcessError:
+            if attempt == len(delays) - 1:
+                raise
+
+
 def main():
     key = os.environ.pop("NIX_CACHE_SIGNING_KEY")
     if os.environ.get("GITHUB_REPOSITORY") != REPOSITORY:
@@ -82,10 +101,7 @@ def main():
                 run("gh", "release", "upload", TAG, str(path), "--repo", REPOSITORY)
         # Validate both the downloaded archive and its signature from the public
         # endpoint, not just that GitHub accepted the upload.
-        run("nix", "store", "verify", "--store", CACHE, "--sigs-needed", "1",
-            "--option", "trusted-public-keys", Path("keys/cache.pub").read_text().strip(),
-            "--option", "narinfo-cache-negative-ttl", "0", *outputs,
-            env=dict(os.environ, XDG_CACHE_HOME=str(root / "verify-cache")))
+        verify_outputs(root, outputs)
         print("Verified signed application cache:", *outputs)
 
 
