@@ -35,8 +35,25 @@
     }:
     let
       system = "aarch64-linux";
+      pkgsUnstable = import nixpkgs-unstable { inherit system; };
+      # Spotify Connect needs the Zeroconf clientID fix in 0.10.8 (#458).
+      # Resume using the upstream cache as soon as nixpkgs catches up.
+      needsSpotifyFix = pkgsUnstable.lib.versionOlder pkgsUnstable.go-librespot.version "0.10.8";
+      spotifyPackage =
+        if needsSpotifyFix then
+          pkgsUnstable.go-librespot.overrideAttrs (final: _: {
+            version = "0.10.8";
+            src = pkgsUnstable.fetchFromGitHub {
+              owner = "devgianlu";
+              repo = "go-librespot";
+              tag = "v${final.version}";
+              hash = "sha256-jPoCg93PvlWGI16YE4Th27izpseAVs84oxRFTg44eDE=";
+            };
+          })
+        else
+          pkgsUnstable.go-librespot;
       host = nixos-raspberrypi.lib.nixosSystem {
-        specialArgs.pkgsUnstable = import nixpkgs-unstable { inherit system; };
+        specialArgs = { inherit pkgsUnstable spotifyPackage; };
         modules = [
           nixos-raspberrypi.nixosModules.raspberry-pi-4.base
           nixos-raspberrypi.nixosModules.sd-image
@@ -53,6 +70,7 @@
         sd-image = host.config.system.build.sdImage;
         system = host.config.system.build.toplevel;
         control-panel = pkgs.callPackage ./apps/control-panel/package.nix { };
+        go-librespot = spotifyPackage;
       };
       formatter.${system} = pkgs.nixfmt-tree;
       checks.${system} = {
@@ -104,11 +122,15 @@
         kernel-modules = host.config.boot.kernelPackages.kernel.modules.outPath;
         firmware = host.config.boot.loader.raspberry-pi.firmwarePackage.outPath;
         brave = pkgs.brave.outPath;
-        go-librespot = (import nixpkgs-unstable { inherit system; }).go-librespot.outPath;
         pipewire = pkgs.pipewire.outPath;
         wireplumber = pkgs.wireplumber.outPath;
         xvfb = pkgs.xvfb.outPath;
         tailscale = host.config.services.tailscale.package.outPath;
-      };
+      } // (if needsSpotifyFix then {
+        go = pkgsUnstable.go.outPath;
+      } else {
+        go-librespot = spotifyPackage.outPath;
+      });
+      lib.cacheSpotify = needsSpotifyFix;
     };
 }

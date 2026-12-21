@@ -1,4 +1,4 @@
-{ pkgs, pkgsUnstable, ... }:
+{ pkgs, spotifyPackage, ... }:
 let
   settings = (pkgs.formats.yaml { }).generate "spotify-config.yml" {
     device_name = "RaspPi";
@@ -25,7 +25,7 @@ let
   };
 in
 {
-  # Cached upstream ARM64 package; its local API provides native Spotify
+  # The receiver's local API provides native Spotify
   # volume and transport controls without a Spotify developer account/token.
   systemd.user.services.spotify = {
     description = "Spotify Connect on the DAC Pro";
@@ -45,7 +45,7 @@ in
       StateDirectory = "rasppi-spotify";
       StateDirectoryMode = "0700";
       ExecStartPre = "${pkgs.coreutils}/bin/install -m 600 ${settings} %S/rasppi-spotify/config.yml";
-      ExecStart = "${pkgsUnstable.go-librespot}/bin/go-librespot --config_dir %S/rasppi-spotify";
+      ExecStart = "${spotifyPackage}/bin/go-librespot --config_dir %S/rasppi-spotify";
       Restart = "always";
       RestartSec = 10;
       UMask = "0077";
