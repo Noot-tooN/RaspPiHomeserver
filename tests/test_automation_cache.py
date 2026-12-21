@@ -39,7 +39,7 @@ class CacheTests(unittest.TestCase):
     @patch.object(cache, 'run')
     def test_verify_retries_with_fresh_metadata(self, run, sleep):
         run.side_effect = [cache.subprocess.CalledProcessError(1, 'nix'), '']
-        cache.verify_outputs(Path('/tmp'), ['panel', 'spotify'])
+        cache.verify_outputs(Path('/tmp'), ['panel', 'spotify'], 'test-public-key')
         sleep.assert_called_once_with(5)
         first, second = run.call_args_list
         self.assertEqual(first.args, second.args)
@@ -51,5 +51,5 @@ class CacheTests(unittest.TestCase):
     def test_verify_still_fails_after_retries(self, run, sleep):
         run.side_effect = cache.subprocess.CalledProcessError(1, 'nix')
         with self.assertRaises(cache.subprocess.CalledProcessError):
-            cache.verify_outputs(Path('/tmp'), ['panel'])
+            cache.verify_outputs(Path('/tmp'), ['panel'], 'test-public-key')
         self.assertEqual(run.call_count, 5)

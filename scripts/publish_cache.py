@@ -48,7 +48,7 @@ def publication_paths(panel, spotify=None):
     return paths
 
 
-def verify_outputs(root, outputs):
+def verify_outputs(root, outputs, public_key):
     # GitHub can briefly return a cached 404 after a successful upload.
     # Retry with fresh Nix metadata, always requiring a valid signature.
     delays = (0, 5, 15, 30, 60)
@@ -57,7 +57,7 @@ def verify_outputs(root, outputs):
             time.sleep(delay)
         try:
             run("nix", "store", "verify", "--store", CACHE, "--sigs-needed", "1",
-                "--option", "trusted-public-keys", Path("keys/cache.pub").read_text().strip(),
+                "--option", "trusted-public-keys", public_key,
                 "--option", "narinfo-cache-negative-ttl", "0", *outputs,
                 env=dict(os.environ, XDG_CACHE_HOME=str(root / f"verify-cache-{attempt}")))
             return
@@ -101,7 +101,7 @@ def main():
                 run("gh", "release", "upload", TAG, str(path), "--repo", REPOSITORY)
         # Validate both the downloaded archive and its signature from the public
         # endpoint, not just that GitHub accepted the upload.
-        verify_outputs(root, outputs)
+        verify_outputs(root, outputs, Path("keys/cache.pub").read_text().strip())
         print("Verified signed application cache:", *outputs)
 
 
