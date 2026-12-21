@@ -47,9 +47,11 @@ The GitHub Actions workflow runs on a native ARM64 runner and checks the cache, 
 
 ### Build times and caches
 
-The cache check verifies the exact pinned kernel, kernel modules, firmware, Brave, go-librespot, PipeWire, WirePlumber, Xvfb and Tailscale outputs against `cache.nixos.org` and the Pi project's Cachix cache. It fails if a target is absent or the caches cannot be reached. It does not certify every transitive dependency.
+The cache check verifies the exact pinned kernel, kernel modules, firmware, Brave, PipeWire, WirePlumber, Xvfb and Tailscale outputs against `cache.nixos.org` and the Pi project's Cachix cache. It fails if a target is absent or the caches cannot be reached. It does not certify every transitive dependency.
 
-The control panel is a small, dependency-free Go executable with embedded web assets. CI publishes its signed ARM64 output and small runtime data files to the [Nix cache release](https://github.com/Noot-tooN/RaspPiHomeserver/releases/tag/nix-cache). Comin downloads it instead of compiling Go on the Pi. The signing key lives only in the `NIX_CACHE_SIGNING_KEY` Actions secret; the Pi trusts the public key in `keys/cache.pub`. The cache has a 32 MiB uncompressed closure budget and never contains SD images or the Go toolchain. Existing content-addressed outputs are retained for rollbacks.
+Spotify Connect requires go-librespot 0.10.8 or newer for [mobile sign-in](https://github.com/devgianlu/go-librespot/issues/458). While nixpkgs is older, CI checks the Go compiler cache, builds 0.10.8 from source and publishes the signed receiver alongside the panel. It verifies the receiver’s runtime dependencies against the NixOS cache. Once nixpkgs catches up, the flake automatically uses and checks the upstream receiver package again.
+
+The control panel is a small, dependency-free Go executable with embedded web assets. CI publishes its signed ARM64 output and small runtime data files to the [Nix cache release](https://github.com/Noot-tooN/RaspPiHomeserver/releases/tag/nix-cache). Comin downloads it instead of compiling Go on the Pi. The signing key lives only in the `NIX_CACHE_SIGNING_KEY` Actions secret; the Pi trusts the public key in `keys/cache.pub`. The cache has a 32 MiB uncompressed publication budget and never contains SD images or the Go toolchain. Existing content-addressed outputs are retained for rollbacks.
 
 Only Go sources, `go.mod`, and web assets are app source inputs. Editing documentation or unrelated Nix configuration does not change the app output. Build and test flags share compiled standard-library objects within CI.
 
